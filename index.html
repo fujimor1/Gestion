@@ -1,0 +1,1159 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Estación de Monitoreo · Riesgos &amp; Recursos · Sierra Nevada</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#0A1620; --panel:#0F2230; --panel2:#15303F; --panel3:#1B3A4A;
+  --line:#1F3D4D; --line-soft:#173142;
+  --fg:#E7F1EE; --fg-dim:#7E9CA8; --fg-faint:#4D6975;
+  --signal:#2FD1C5; --signal-dim:#1A8A80;
+  --trout:#E8836F;
+  --ok:#4FB286; --ok-bg:rgba(79,178,134,.13);
+  --warn:#E3A93D; --warn-bg:rgba(227,169,61,.13);
+  --bad:#DD5B52; --bad-bg:rgba(221,91,82,.14);
+  --crit:#FF6E63; --crit-bg:rgba(255,110,99,.16);
+  --font-display:'Space Grotesk',system-ui,sans-serif;
+  --font-body:'IBM Plex Sans',system-ui,sans-serif;
+  --font-mono:'IBM Plex Mono',ui-monospace,monospace;
+  --radius:10px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:
+    radial-gradient(ellipse 1200px 600px at 15% -10%, rgba(47,209,197,.06), transparent),
+    radial-gradient(ellipse 900px 500px at 100% 10%, rgba(232,131,111,.04), transparent),
+    var(--ink);
+  color:var(--fg); font-family:var(--font-body); font-size:14px; line-height:1.5;
+  min-height:100vh; padding-bottom:60px;
+}
+::selection{background:var(--signal); color:var(--ink)}
+a{color:var(--signal)}
+
+/* ===== HEADER CONSOLE ===== */
+.console-hdr{
+  border-bottom:1px solid var(--line); background:rgba(15,34,48,.6); backdrop-filter:blur(6px);
+  position:sticky; top:0; z-index:50; padding:14px 28px;
+}
+.hdr-row{display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; max-width:1320px; margin:0 auto}
+.hdr-left{display:flex; align-items:center; gap:14px}
+.live-dot{position:relative; width:9px; height:9px; border-radius:50%; background:var(--signal); flex-shrink:0}
+.live-dot::after{
+  content:''; position:absolute; inset:-6px; border-radius:50%; border:1px solid var(--signal);
+  animation:ping 2.2s cubic-bezier(.2,.7,.3,1) infinite;
+}
+@keyframes ping{0%{transform:scale(.6);opacity:.9}100%{transform:scale(2.4);opacity:0}}
+.hdr-titles h1{font-family:var(--font-display); font-size:17px; font-weight:700; letter-spacing:.2px}
+.hdr-titles .sub{font-size:11.5px; color:var(--fg-dim); margin-top:2px; font-family:var(--font-mono)}
+.hdr-right{display:flex; align-items:center; gap:18px; font-family:var(--font-mono); font-size:11px; color:var(--fg-dim)}
+.hdr-stamp{text-align:right}
+.hdr-stamp b{color:var(--fg); display:block; font-size:12px}
+
+/* ===== TABS + SEARCH BAR ===== */
+.toolbar{max-width:1320px; margin:18px auto 0; padding:0 28px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:14px}
+.tabs{display:flex; gap:6px; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:4px}
+.tab-btn{
+  font-family:var(--font-display); font-weight:600; font-size:13px; letter-spacing:.3px;
+  color:var(--fg-dim); background:transparent; border:none; padding:9px 20px; border-radius:7px; cursor:pointer;
+  transition:color .2s, background .2s;
+}
+.tab-btn.active{color:var(--ink); background:var(--signal)}
+.tab-btn:not(.active):hover{color:var(--fg)}
+.search-wrap{position:relative; min-width:240px}
+.search-wrap input{
+  width:100%; background:var(--panel); border:1px solid var(--line); border-radius:8px;
+  color:var(--fg); font-family:var(--font-mono); font-size:12.5px; padding:9px 12px 9px 32px;
+  outline:none; transition:border-color .2s;
+}
+.search-wrap input:focus{border-color:var(--signal-dim)}
+.search-wrap input::placeholder{color:var(--fg-faint)}
+.search-icon{position:absolute; left:11px; top:50%; transform:translateY(-50%); color:var(--fg-faint); font-size:13px; pointer-events:none}
+
+/* ===== MAIN ===== */
+main{max-width:1320px; margin:0 auto; padding:22px 28px}
+.panel-view{display:none; animation:fadein .35s ease}
+.panel-view.active{display:block}
+@keyframes fadein{from{opacity:0; transform:translateY(6px)}to{opacity:1; transform:none}}
+
+/* ===== KPI CARDS ===== */
+.kpi-row{display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:20px}
+.kpi-card{
+  background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:16px 18px;
+  position:relative; overflow:hidden;
+}
+.kpi-card::before{content:''; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--kc, var(--signal))}
+.kpi-label{font-size:10.5px; text-transform:uppercase; letter-spacing:1px; color:var(--fg-dim); font-weight:600; margin-bottom:8px}
+.kpi-value{font-family:var(--font-mono); font-size:25px; font-weight:600; color:var(--fg); display:flex; align-items:baseline; gap:6px}
+.kpi-value small{font-size:13px; color:var(--fg-dim); font-weight:400}
+.kpi-sub{font-size:11.5px; color:var(--fg-dim); margin-top:6px; line-height:1.4}
+.kpi-chips{display:flex; gap:6px; margin-top:10px; flex-wrap:wrap}
+.chip-mini{font-family:var(--font-mono); font-size:10px; padding:2px 7px; border-radius:20px; font-weight:600}
+
+/* ===== SECTION CARD ===== */
+.card{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:18px 20px; margin-bottom:18px}
+.card-hdr{display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:14px}
+.card-title{font-family:var(--font-display); font-size:14.5px; font-weight:600; display:flex; align-items:center; gap:8px}
+.card-title .eyebrow{font-family:var(--font-mono); font-size:10px; color:var(--signal); font-weight:600; letter-spacing:1px; background:rgba(47,209,197,.1); padding:2px 7px; border-radius:4px}
+.card-note{font-size:11.5px; color:var(--fg-dim)}
+
+.grid-2{display:grid; grid-template-columns:1.05fr 1.45fr; gap:18px}
+.grid-2b{display:grid; grid-template-columns:1fr 1fr; gap:18px}
+
+/* ===== P×I MATRIX ===== */
+.matrix-outer{display:flex; gap:8px}
+.matrix-ylabel{writing-mode:vertical-rl; transform:rotate(180deg); font-family:var(--font-mono); font-size:10px; color:var(--fg-dim); text-align:center; letter-spacing:1px; padding:4px 0}
+.matrix-body{flex:1}
+.matrix-grid{display:grid; grid-template-columns:54px repeat(3,1fr); gap:5px}
+.mx-corner{}
+.mx-colhead{font-family:var(--font-mono); font-size:10px; color:var(--fg-dim); text-align:center; padding:6px 2px; letter-spacing:.5px}
+.mx-rowhead{font-family:var(--font-mono); font-size:10px; color:var(--fg-dim); display:flex; align-items:center; justify-content:center; text-align:center; padding:0 2px}
+.mx-cell{
+  border-radius:7px; min-height:64px; padding:7px; cursor:pointer; border:1px solid transparent;
+  display:flex; flex-direction:column; gap:4px; transition:transform .15s, border-color .15s;
+  position:relative;
+}
+.mx-cell:hover{transform:translateY(-2px)}
+.mx-cell.selected{border-color:var(--fg); box-shadow:0 0 0 1px var(--fg)}
+.mx-cell .mx-count{font-family:var(--font-mono); font-size:9px; opacity:.75; align-self:flex-end}
+.mx-cell .mx-codes{display:flex; flex-wrap:wrap; gap:3px}
+.mx-tag{font-family:var(--font-mono); font-size:9.5px; padding:1px 4px; border-radius:4px; background:rgba(0,0,0,.18); font-weight:600}
+.mx-empty{color:rgba(255,255,255,.18); font-size:10px; margin:auto}
+.mx-legend{display:flex; gap:14px; margin-top:12px; flex-wrap:wrap}
+.mx-legend span{display:flex; align-items:center; gap:6px; font-size:10.5px; color:var(--fg-dim)}
+.mx-legend i{width:9px; height:9px; border-radius:2px; display:inline-block}
+.xaxis-label{text-align:center; font-family:var(--font-mono); font-size:10px; color:var(--fg-dim); margin-top:6px; letter-spacing:.5px}
+
+/* zone colors */
+.z-alto{background:rgba(255,110,99,.16)}
+.z-mod{background:rgba(227,169,61,.14)}
+.z-bajo{background:rgba(79,178,134,.13)}
+.z-alto .mx-tag{color:var(--crit); background:rgba(255,110,99,.18)}
+.z-mod .mx-tag{color:var(--warn); background:rgba(227,169,61,.18)}
+.z-bajo .mx-tag{color:var(--ok); background:rgba(79,178,134,.18)}
+
+/* ===== SVG CHART WRAPPERS ===== */
+.chart-svg{width:100%; height:auto; overflow:visible; font-family:var(--font-mono)}
+.bar-track{fill:var(--panel2)}
+.tooltip-fixed{
+  position:fixed; pointer-events:none; background:#08131C; border:1px solid var(--line-soft);
+  border-radius:7px; padding:8px 11px; font-family:var(--font-mono); font-size:11px; z-index:200;
+  box-shadow:0 8px 24px rgba(0,0,0,.5); opacity:0; transition:opacity .12s; max-width:240px;
+}
+.tooltip-fixed.show{opacity:1}
+.tooltip-fixed b{color:var(--signal); display:block; margin-bottom:3px; font-size:11.5px}
+
+/* ===== FILTER CHIPS ===== */
+.chip-row{display:flex; gap:7px; flex-wrap:wrap; margin-bottom:14px}
+.chip{
+  font-family:var(--font-mono); font-size:11px; padding:6px 13px; border-radius:20px; cursor:pointer;
+  border:1px solid var(--line); color:var(--fg-dim); background:var(--panel2); transition:all .15s; font-weight:500;
+}
+.chip:hover{color:var(--fg); border-color:var(--fg-faint)}
+.chip.active{background:var(--signal); color:var(--ink); border-color:var(--signal); font-weight:600}
+
+/* ===== RISK TABLE ===== */
+.tbl-wrap{overflow-x:auto; border:1px solid var(--line); border-radius:9px}
+table{width:100%; border-collapse:collapse; font-size:12.5px; min-width:760px}
+thead th{
+  background:var(--panel2); color:var(--fg-dim); text-align:left; font-weight:600; font-size:10.5px;
+  text-transform:uppercase; letter-spacing:.6px; padding:10px 12px; cursor:pointer; user-select:none;
+  white-space:nowrap; border-bottom:1px solid var(--line);
+}
+thead th:hover{color:var(--fg)}
+thead th .sort-arrow{opacity:.4; margin-left:3px; font-size:9px}
+thead th.sorted .sort-arrow{opacity:1; color:var(--signal)}
+tbody tr.row{cursor:pointer; transition:background .15s, opacity .2s}
+tbody tr.row:hover{background:var(--panel2)}
+tbody tr.row td{padding:9px 12px; border-bottom:1px solid var(--line-soft); vertical-align:middle}
+tbody tr.row.dimmed{opacity:.28}
+tbody tr.row.row-hi{background:rgba(47,209,197,.07)}
+.rcode{font-family:var(--font-mono); font-weight:600; color:var(--fg)}
+.badge{font-family:var(--font-mono); font-size:10px; padding:3px 8px; border-radius:5px; font-weight:600; white-space:nowrap; display:inline-block}
+.b-alto{background:var(--crit-bg); color:var(--crit)}
+.b-mod{background:var(--warn-bg); color:var(--warn)}
+.b-bajo{background:var(--ok-bg); color:var(--ok)}
+.b-cerrado{background:rgba(126,156,168,.15); color:var(--fg-dim)}
+.emv-cell{font-family:var(--font-mono); color:var(--fg)}
+.chev{display:inline-block; transition:transform .2s; color:var(--fg-faint); margin-right:6px; font-size:10px}
+tr.row.open .chev{transform:rotate(90deg); color:var(--signal)}
+tr.detail-row{display:none}
+tr.detail-row.open{display:table-row}
+tr.detail-row td{padding:0; border-bottom:1px solid var(--line-soft)}
+.detail-inner{padding:16px 18px 18px 38px; background:#0B1B26; display:grid; grid-template-columns:1fr 1fr; gap:14px 28px}
+.detail-block .dk{font-size:10px; text-transform:uppercase; letter-spacing:.6px; color:var(--signal); font-weight:600; margin-bottom:4px}
+.detail-block .dv{font-size:12.5px; color:var(--fg); line-height:1.55}
+.detail-block.full{grid-column:1/-1}
+
+/* ===== RBS TREE ===== */
+.rbs-tree{display:flex; flex-direction:column; gap:8px}
+.rbs-cat{border:1px solid var(--line); border-radius:9px; overflow:hidden}
+.rbs-cat-hdr{
+  display:flex; align-items:center; justify-content:space-between; padding:12px 14px; cursor:pointer;
+  background:var(--panel2); transition:background .15s;
+}
+.rbs-cat-hdr:hover{background:var(--panel3)}
+.rbs-cat-hdr-left{display:flex; align-items:center; gap:10px}
+.rbs-code{font-family:var(--font-mono); font-size:11px; padding:3px 8px; border-radius:5px; font-weight:700; color:#08131C}
+.rbs-cat-name{font-weight:600; font-size:13px}
+.rbs-cat-meta{font-family:var(--font-mono); font-size:10.5px; color:var(--fg-dim)}
+.rbs-chev{transition:transform .25s; color:var(--fg-dim); font-size:11px}
+.rbs-cat.open .rbs-chev{transform:rotate(90deg)}
+.rbs-subwrap{max-height:0; overflow:hidden; transition:max-height .3s ease}
+.rbs-cat.open .rbs-subwrap{max-height:900px}
+.rbs-sub{padding:11px 16px 11px 30px; border-top:1px solid var(--line-soft)}
+.rbs-sub-name{font-size:12px; font-weight:600; color:var(--fg); margin-bottom:2px}
+.rbs-sub-desc{font-size:11px; color:var(--fg-dim); margin-bottom:6px}
+.rbs-res-list{display:flex; flex-wrap:wrap; gap:6px}
+.rbs-res-item{font-family:var(--font-mono); font-size:10.5px; padding:3px 9px; background:var(--panel); border:1px solid var(--line); border-radius:5px; color:var(--fg-dim)}
+.tree-actions{display:flex; gap:8px; margin-bottom:12px}
+.tree-btn{font-family:var(--font-mono); font-size:10.5px; color:var(--fg-dim); background:var(--panel2); border:1px solid var(--line); padding:5px 11px; border-radius:6px; cursor:pointer}
+.tree-btn:hover{color:var(--fg)}
+
+/* ===== RACI ===== */
+.raci-wrap{overflow-x:auto; border:1px solid var(--line); border-radius:9px}
+table.raci{min-width:780px; border-collapse:collapse; width:100%; font-size:12px}
+table.raci th, table.raci td{padding:8px 10px; text-align:center; border-bottom:1px solid var(--line-soft); border-right:1px solid var(--line-soft)}
+table.raci th:first-child, table.raci td:first-child{text-align:left; min-width:230px; border-right:1px solid var(--line)}
+table.raci thead th{background:var(--panel2); color:var(--fg-dim); font-size:10px; text-transform:uppercase; letter-spacing:.4px; font-weight:600; position:sticky; top:0}
+table.raci tbody tr.phase-row td{background:rgba(47,209,197,.06); color:var(--signal); font-family:var(--font-mono); font-size:10px; text-transform:uppercase; letter-spacing:1px; font-weight:700; text-align:left; padding:7px 10px}
+table.raci tbody td.actname{color:var(--fg); font-size:12px}
+.raci-cell{font-family:var(--font-mono); font-weight:700; font-size:11.5px; width:26px; height:26px; line-height:26px; border-radius:6px; display:inline-block; cursor:pointer}
+.raci-R{background:rgba(47,209,197,.15); color:var(--signal)}
+.raci-A{background:rgba(232,131,111,.18); color:var(--trout)}
+.raci-C{background:rgba(227,169,61,.15); color:var(--warn)}
+.raci-I{background:rgba(126,156,168,.13); color:var(--fg-dim)}
+.raci-dash{color:var(--fg-faint)}
+.col-hi{background:rgba(47,209,197,.05) !important}
+.row-hi-raci{background:rgba(47,209,197,.05)}
+
+/* ===== PROVIDERS ===== */
+.prov-card{border:1px solid var(--line); border-radius:9px; margin-bottom:10px; overflow:hidden}
+.prov-hdr{display:flex; align-items:center; justify-content:space-between; padding:13px 16px; cursor:pointer; background:var(--panel2)}
+.prov-hdr:hover{background:var(--panel3)}
+.prov-name-wrap{display:flex; align-items:center; gap:10px}
+.prov-name{font-weight:600; font-size:13px}
+.prov-badge{font-family:var(--font-mono); font-size:9.5px; padding:3px 8px; border-radius:5px; background:var(--ok-bg); color:var(--ok); font-weight:700; letter-spacing:.5px}
+.prov-score{font-family:var(--font-mono); font-size:16px; font-weight:600; display:flex; align-items:center; gap:8px}
+.prov-bar-track{width:120px; height:6px; background:var(--panel3); border-radius:3px; overflow:hidden}
+.prov-bar-fill{height:100%; border-radius:3px; transition:width .6s cubic-bezier(.2,.7,.2,1)}
+.prov-detail{max-height:0; overflow:hidden; transition:max-height .3s ease}
+.prov-card.open .prov-detail{max-height:500px}
+.crit-row{display:flex; align-items:center; gap:10px; padding:7px 16px; border-top:1px solid var(--line-soft); font-size:11.5px}
+.crit-name{flex:1; color:var(--fg-dim)}
+.crit-weight{font-family:var(--font-mono); font-size:10px; color:var(--fg-faint); width:36px}
+.crit-pts{font-family:var(--font-mono); width:50px; text-align:right; color:var(--fg)}
+
+/* ===== MISC ===== */
+.two-col-charts{display:grid; grid-template-columns:1fr 1fr; gap:18px}
+.opp-row{display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-top:4px}
+.opp-card{border:1px solid var(--line); border-radius:9px; padding:13px 14px; background:rgba(79,178,134,.05)}
+.opp-card .opp-id{font-family:var(--font-mono); font-size:11px; color:var(--ok); font-weight:700; margin-bottom:5px}
+.opp-card .opp-title{font-size:12px; color:var(--fg); line-height:1.4; margin-bottom:7px}
+.opp-card .opp-meta{font-family:var(--font-mono); font-size:10px; color:var(--fg-dim)}
+
+footer{max-width:1320px; margin:30px auto 0; padding:0 28px; text-align:center; font-size:11px; color:var(--fg-faint); font-family:var(--font-mono)}
+
+@media(max-width:980px){
+  .grid-2,.grid-2b,.two-col-charts{grid-template-columns:1fr}
+  .kpi-row{grid-template-columns:repeat(2,1fr)}
+  .opp-row{grid-template-columns:1fr}
+}
+@media(max-width:600px){
+  .kpi-row{grid-template-columns:1fr}
+  .console-hdr, main{padding-left:16px; padding-right:16px}
+  .detail-inner{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce){
+  .live-dot::after{animation:none}
+  *{transition:none !important; animation:none !important}
+}
+</style>
+</head>
+<body>
+
+<div class="console-hdr">
+  <div class="hdr-row">
+    <div class="hdr-left">
+      <span class="live-dot"></span>
+      <div class="hdr-titles">
+        <h1>ESTACIÓN DE MONITOREO — RIESGOS &amp; RECURSOS</h1>
+        <div class="sub">SIERRA NEVADA · SISTEMA IoT ACUÍCOLA · HUARAL, PERÚ</div>
+      </div>
+    </div>
+    <div class="hdr-right">
+      <div class="hdr-stamp"><b>S8 · 24 MAY 2025</b>corte de monitoreo</div>
+      <div class="hdr-stamp"><b id="clockReadout">—</b>hora local</div>
+    </div>
+  </div>
+</div>
+
+<div class="toolbar">
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="riesgos">RIESGOS</button>
+    <button class="tab-btn" data-tab="recursos">RECURSOS</button>
+  </div>
+  <div class="search-wrap">
+    <span class="search-icon">⌕</span>
+    <input id="searchInput" type="text" placeholder="Buscar por código o descripción…">
+  </div>
+</div>
+
+<main>
+
+<!-- ============================ RIESGOS ============================ -->
+<section class="panel-view active" id="view-riesgos">
+
+  <div class="kpi-row">
+    <div class="kpi-card" style="--kc:var(--bad)">
+      <div class="kpi-label">Exposición General (Σ EMV)</div>
+      <div class="kpi-value">S/ 921<small>.10</small></div>
+      <div class="kpi-sub">13 riesgos activos · cobertura de reserva 2.33×</div>
+    </div>
+    <div class="kpi-card" style="--kc:var(--ok)">
+      <div class="kpi-label">Reserva de Contingencia</div>
+      <div class="kpi-value">100<small>%</small></div>
+      <div class="kpi-sub">S/ 2,150.00 intacta — ningún riesgo materializado en S1–S8</div>
+    </div>
+    <div class="kpi-card" style="--kc:var(--signal)">
+      <div class="kpi-label">Riesgos en el Registro</div>
+      <div class="kpi-value">15</div>
+      <div class="kpi-chips">
+        <span class="chip-mini" style="background:var(--crit-bg);color:var(--crit)">2 alto</span>
+        <span class="chip-mini" style="background:var(--warn-bg);color:var(--warn)">4 moderado</span>
+        <span class="chip-mini" style="background:var(--ok-bg);color:var(--ok)">9 bajo</span>
+      </div>
+    </div>
+    <div class="kpi-card" style="--kc:var(--trout)">
+      <div class="kpi-label">Tendencia S1 → S8</div>
+      <div class="kpi-value">−31<small>%</small></div>
+      <div class="kpi-sub">2 riesgos cerrados favorablemente (R-F01, R-F04)</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-hdr">
+        <div class="card-title"><span class="eyebrow">MATRIZ</span> Probabilidad × Impacto</div>
+      </div>
+      <div class="card-note" style="margin-bottom:12px">Click en una celda para filtrar el registro de abajo</div>
+      <div class="matrix-outer">
+        <div class="matrix-ylabel">PROBABILIDAD →</div>
+        <div class="matrix-body">
+          <div class="matrix-grid" id="matrixGrid"></div>
+          <div class="xaxis-label">← IMPACTO →</div>
+        </div>
+      </div>
+      <div class="mx-legend">
+        <span><i style="background:rgba(255,110,99,.5)"></i>Zona Alta</span>
+        <span><i style="background:rgba(227,169,61,.5)"></i>Zona Moderada</span>
+        <span><i style="background:rgba(79,178,134,.5)"></i>Zona Baja</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hdr">
+        <div class="card-title"><span class="eyebrow">CUANTITATIVO</span> Lista Priorizada por EMV</div>
+        <div class="card-note">Valor Monetario Esperado = Probabilidad × Impacto PERT</div>
+      </div>
+      <svg class="chart-svg" id="emvChart" viewBox="0 0 640 360"></svg>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-hdr">
+      <div class="card-title"><span class="eyebrow">REGISTRO</span> Riesgos del Proyecto</div>
+      <div class="card-note" id="riskCountNote">15 riesgos</div>
+    </div>
+    <div class="chip-row" id="zoneChips"></div>
+    <div class="tbl-wrap">
+      <table id="riskTable">
+        <thead>
+          <tr>
+            <th style="width:30px"></th>
+            <th data-key="id">Código <span class="sort-arrow">▾</span></th>
+            <th data-key="title">Riesgo</th>
+            <th data-key="categoria">Categoría</th>
+            <th data-key="probVal">P <span class="sort-arrow">▾</span></th>
+            <th data-key="impVal">I <span class="sort-arrow">▾</span></th>
+            <th data-key="score">P×I <span class="sort-arrow">▾</span></th>
+            <th data-key="emvSort">EMV (S/) <span class="sort-arrow">▾</span></th>
+            <th data-key="zona">Zona</th>
+          </tr>
+        </thead>
+        <tbody id="riskTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-hdr">
+      <div class="card-title"><span class="eyebrow">OPORTUNIDADES</span> En Seguimiento Activo</div>
+    </div>
+    <div class="opp-row" id="oppRow"></div>
+  </div>
+
+  <div class="two-col-charts">
+    <div class="card">
+      <div class="card-hdr">
+        <div class="card-title"><span class="eyebrow">SENSIBILIDAD</span> Diagrama de Tornado</div>
+      </div>
+      <div class="card-note" style="margin-bottom:10px">Rango de impacto en costo — top 8 riesgos</div>
+      <svg class="chart-svg" id="tornadoChart" viewBox="0 0 600 320"></svg>
+    </div>
+    <div class="card">
+      <div class="card-hdr">
+        <div class="card-title"><span class="eyebrow">RESERVAS</span> Consumo de Contingencia</div>
+      </div>
+      <div class="card-note" style="margin-bottom:10px">Planificado vs. real · S1–S8 · reserva total S/ 2,150</div>
+      <svg class="chart-svg" id="reserveChart" viewBox="0 0 600 320"></svg>
+    </div>
+  </div>
+
+</section>
+
+<!-- ============================ RECURSOS ============================ -->
+<section class="panel-view" id="view-recursos">
+
+  <div class="kpi-row">
+    <div class="kpi-card" style="--kc:var(--signal)">
+      <div class="kpi-label">Equipo Core (UNTELS)</div>
+      <div class="kpi-value">4<small>/4</small></div>
+      <div class="kpi-sub">Dedicación 100% · S1–S16 · preasignados desde el Acta de Constitución</div>
+    </div>
+    <div class="kpi-card" style="--kc:var(--trout)">
+      <div class="kpi-label">Recursos Inventariados (RBS)</div>
+      <div class="kpi-value">31</div>
+      <div class="kpi-sub">5 categorías · 15 subcategorías</div>
+    </div>
+    <div class="kpi-card" style="--kc:var(--ok)">
+      <div class="kpi-label">Presupuesto Base (BAC)</div>
+      <div class="kpi-value">S/ 21.5<small>K</small></div>
+      <div class="kpi-sub">+ S/ 2,150 reserva · + S/ 3,200/año OpEx</div>
+    </div>
+    <div class="kpi-card" style="--kc:var(--warn)">
+      <div class="kpi-label">Proveedor Seleccionado</div>
+      <div class="kpi-value">4.75<small>/5.0</small></div>
+      <div class="kpi-sub">TechIoT Perú S.A.C. — análisis multicriterio (7 criterios)</div>
+    </div>
+  </div>
+
+  <div class="grid-2b">
+    <div class="card">
+      <div class="card-hdr">
+        <div class="card-title"><span class="eyebrow">RBS</span> Estructura de Desglose de Recursos</div>
+      </div>
+      <div class="tree-actions">
+        <button class="tree-btn" id="expandAllBtn">Expandir todo</button>
+        <button class="tree-btn" id="collapseAllBtn">Colapsar todo</button>
+      </div>
+      <div class="rbs-tree" id="rbsTree"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-hdr">
+        <div class="card-title"><span class="eyebrow">ADQUISICIÓN</span> Comparativa de Proveedores</div>
+        <div class="card-note">Análisis de decisiones con múltiples criterios</div>
+      </div>
+      <div id="provList"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-hdr">
+      <div class="card-title"><span class="eyebrow">RACI</span> Matriz de Asignación de Responsabilidades</div>
+      <div class="card-note">Hover en encabezado resalta columna · click en celda muestra el detalle</div>
+    </div>
+    <div class="chip-row" id="phaseChips"></div>
+    <div class="raci-wrap">
+      <table class="raci" id="raciTable">
+        <thead>
+          <tr>
+            <th>Actividad / Entregable</th>
+            <th data-col="0">Juan Calero</th>
+            <th data-col="1">Alessandro V.</th>
+            <th data-col="2">Carlos C.</th>
+            <th data-col="3">Shait T.</th>
+            <th data-col="4">Proveedor IoT</th>
+            <th data-col="5">Sierra Nevada</th>
+          </tr>
+        </thead>
+        <tbody id="raciBody"></tbody>
+      </table>
+    </div>
+    <div class="mx-legend" style="margin-top:14px">
+      <span><i style="background:rgba(47,209,197,.5)"></i>R — Responsible (ejecuta)</span>
+      <span><i style="background:rgba(232,131,111,.5)"></i>A — Accountable (rinde cuentas)</span>
+      <span><i style="background:rgba(227,169,61,.5)"></i>C — Consulted (se consulta)</span>
+      <span><i style="background:rgba(126,156,168,.5)"></i>I — Informed (se informa)</span>
+    </div>
+  </div>
+
+</section>
+
+</main>
+
+<footer>SIERRA NEVADA · SISTEMA DE MONITOREO IoT — PROYECTO ACADÉMICO UNTELS · DASHBOARD GENERADO A PARTIR DEL PLAN DE GESTIÓN DE RIESGOS Y RECURSOS · CORTE S8</footer>
+
+<div class="tooltip-fixed" id="tooltip"></div>
+
+<script>
+/* ============================================================
+   DATOS
+   ============================================================ */
+const RISKS = [
+  {id:'R-06', title:'Personal operativo no adopta el sistema IoT', categoria:'Adopción', prob:'Alta', probVal:0.70, imp:'Alto', impVal:0.80, score:0.56, zona:'ALTO', emv:116.7, estado:'Activo',
+   causa:'Rutinas manuales arraigadas durante años; sin sentido de propiedad previo a la capacitación, la resistencia al cambio tecnológico es la respuesta natural.',
+   disparador:'El personal hace comentarios negativos en la capacitación o no usa el sistema en la operación asistida (E-08) sin presencia del equipo.',
+   estrategia:'Mitigar', accion:'Intensificar mensajes semanales (2×/sem en S9-S11) · encargado como demostrador · capacitación práctica antes de la teórica.', resp:'Shait Tarrillo'},
+  {id:'R-03', title:'Retraso en el desarrollo de la plataforma PWA', categoria:'Cronograma', prob:'Media', probVal:0.40, imp:'Alto', impVal:0.80, score:0.32, zona:'ALTO', emv:300.0, estado:'Activo',
+   causa:'El desarrollo de software es menos predecible que la instalación de hardware; la integración con sensores ya instalados puede revelar incompatibilidades.',
+   disparador:'El reporte semanal del proveedor muestra avance < 50% durante 2 semanas consecutivas en Fase 3.',
+   estrategia:'Mitigar', accion:'Seguimiento técnico 2×/semana desde S7 · hito intermedio de plataforma en S9 · fast-tracking del módulo de alertas si es necesario.', resp:'Alessandro Ventocilla'},
+  {id:'R-04', title:'Condiciones climáticas adversas en Huaral', categoria:'Externo', prob:'Media', probVal:0.40, imp:'Medio', impVal:0.40, score:0.16, zona:'MODERADO', emv:106.7, estado:'Activo',
+   causa:'Microclima de llovizna persistente de abril a agosto propio de Huaral; las instalaciones en exteriores se limitan con precipitación activa.',
+   disparador:'Pronóstico de lluvia 3+ días consecutivos en una semana de instalación activa.',
+   estrategia:'Mitigar', accion:'Jornadas de campo en horario de menor riesgo (6-10 AM) · reprogramación de horas en jornada nocturna o fin de semana.', resp:'Alessandro Ventocilla'},
+  {id:'R-F02', title:'Estanques priorizados superiores a los asumidos', categoria:'Financiero', prob:'Baja', probVal:0.10, imp:'Alto', impVal:0.80, score:0.08, zona:'MODERADO', emv:111.0, estado:'Activo',
+   causa:'La estimación de 8 estanques se basó en información preliminar del sponsor; el encargado tiene el criterio técnico real de cobertura necesaria.',
+   disparador:'El encargado indica durante el levantamiento de E-07 que los estanques críticos son más de 8.',
+   estrategia:'Aceptar activa', accion:'Alcance de 8 estanques formalizado en E-07 · cualquier ampliación se gestiona vía CR formal con análisis de impacto.', resp:'Alessandro V. + Carlos C.'},
+  {id:'R-09', title:'Conectividad inestable del gateway', categoria:'Técnico', prob:'Baja', probVal:0.10, imp:'Alto', impVal:0.80, score:0.08, zona:'MODERADO', emv:35.3, estado:'Activo',
+   causa:'Infraestructura de internet en zonas rurales de Huaral frecuentemente interrumpida; sin proveedor con SLA garantizado.',
+   disparador:'El gateway pierde conexión > 30 min consecutivos por día durante la integración (S10-S11).',
+   estrategia:'Transferir', accion:'Cláusula contractual de verificación de conectividad · router 4G de respaldo (S/ 380) con cargo a la reserva si se activa.', resp:'Alessandro Ventocilla'},
+  {id:'R-10', title:'Calibración de sensores fuera de tolerancia', categoria:'Técnico', prob:'Baja', probVal:0.10, imp:'Medio', impVal:0.40, score:0.04, zona:'MODERADO', emv:5.0, estado:'Activo',
+   causa:'Las condiciones reales del agua (turbidez, materia orgánica) pueden desplazar la calibración de fábrica de los sensores.',
+   disparador:'Diferencias > ±0.5 entre sensor y medición manual del encargado en 2+ estanques.',
+   estrategia:'Mitigar', accion:'Verificación de calibración en cada visita técnica · recalibración sin costo por contrato si la deriva supera el umbral.', resp:'Alessandro Ventocilla'},
+  {id:'R-07', title:'Encargado de producción no disponible en hitos clave', categoria:'Adopción', prob:'Baja', probVal:0.10, imp:'Medio', impVal:0.40, score:0.04, zona:'BAJO', emv:16.3, estado:'Activo',
+   causa:'El encargado es el único recurso de conocimiento técnico disponible de Sierra Nevada; su disponibilidad es compartida con la producción.',
+   disparador:'Confirmación tardía (< 1 semana) o negativa del encargado por carga operativa.',
+   estrategia:'Aceptar activa', accion:'Coordinación anticipada (protocolo AC-02 ampliado a 3 semanas) · día alternativo dentro del mismo sprint si es necesario.', resp:'Shait Tarrillo'},
+  {id:'R-08', title:'Dificultades de acceso a estanques alejados', categoria:'Externo', prob:'Baja', probVal:0.10, imp:'Medio', impVal:0.40, score:0.04, zona:'BAJO', emv:23.3, estado:'Activo (parcial)',
+   causa:'Caminos de tierra que se vuelven lodosos con la llovizna; el relevamiento inicial no anticipó condiciones reales de acceso.',
+   disparador:'El técnico reporta > 30 min adicionales por estanque para transporte de materiales.',
+   estrategia:'Aceptar activa', accion:'Transferido al proveedor vía precio fijo · buffer de la Fase 2 ya absorbió el nodo adicional (VAR-02).', resp:'Alessandro Ventocilla'},
+  {id:'R-F04', title:'Exceso de jornadas técnicas de instalación', categoria:'Financiero', prob:'Baja', probVal:0.10, imp:'Medio', impVal:0.40, score:0.04, zona:'BAJO', emv:null, estado:'Cerrado',
+   causa:'Estimación paramétrica de 8 jornadas (1.5 sensores/jornada); en campo puede tomar más tiempo por condiciones de acceso y calibración.',
+   disparador:'Componentes de E-01 pendientes al final de S7 que no estaban planificados para esa semana.',
+   estrategia:'Transferir', accion:'Precio fijo total absorbe variaciones de jornadas. Cerrado: Fase 2 completada en 6.5 de 8 jornadas planificadas.', resp:'Carlos Cáceres'},
+  {id:'R-F05', title:'Visitas adicionales del equipo a Huaral', categoria:'Financiero', prob:'Baja', probVal:0.10, imp:'Bajo', impVal:0.10, score:0.01, zona:'BAJO', emv:21.0, estado:'Activo',
+   causa:'Las 5 visitas estimadas cubren los hitos clave; situaciones imprevistas pueden requerir presencia física adicional.',
+   disparador:'Problema técnico o de campo que no puede resolverse remotamente.',
+   estrategia:'Aceptar pasiva', accion:'Costo marginal bajo (S/ 140/visita) cubierto por el ahorro acumulado del CPI. Autorización directa de Juan Calero si surge.', resp:'Juan Calero'},
+  {id:'R-05', title:'Solicitud de funcionalidades adicionales no planificadas', categoria:'Técnico', prob:'Baja', probVal:0.10, imp:'Medio', impVal:0.40, score:0.04, zona:'BAJO', emv:40.0, estado:'Activo',
+   causa:'Alto nivel de apropiación del sistema por el encargado de producción puede generar solicitudes de alcance adicional al verlo funcionando.',
+   disparador:'El encargado solicita una funcionalidad nueva durante la demostración o el UAT.',
+   estrategia:'Mitigar', accion:'Gestión de expectativas: registrar la sugerencia y evaluar vía CR formal sin rechazar directamente.', resp:'Alessandro Ventocilla'},
+  {id:'R-F01', title:'Aumento de precio de sensores antes de la compra', categoria:'Financiero', prob:'Baja', probVal:0.10, imp:'Alto', impVal:0.80, score:0.08, zona:'BAJO', emv:null, estado:'Cerrado',
+   causa:'Mercado de sensores IoT en Perú pequeño, con precios que pueden fluctuar entre la estimación y la compra efectiva (6 semanas).',
+   disparador:'El proveedor informa aumento de precio entre la cotización original y la orden de compra.',
+   estrategia:'Transferir', accion:'Riesgo transferido vía contrato de Precio Fijo Total firmado en S4. Cerrado al firmarse el contrato.', resp:'Carlos Cáceres'},
+  {id:'R-F03', title:'Correcciones post-UAT no cubiertas en el precio fijo', categoria:'Financiero', prob:'Baja', probVal:0.10, imp:'Medio', impVal:0.40, score:0.04, zona:'BAJO', emv:78.3, estado:'Activo',
+   causa:'Contratos de precio fijo para software suelen tener cláusulas ambiguas entre "corrección" y "cambio de alcance".',
+   disparador:'El proveedor presenta cotización adicional por "ajustes post-prueba" durante el UAT.',
+   estrategia:'Transferir', accion:'Cláusula explícita incluida en el TDR antes de la firma del contrato (verificada por Carlos Cáceres).', resp:'Carlos Cáceres'},
+  {id:'R-11', title:'Cambios en la normativa SANIPES', categoria:'Externo', prob:'Baja', probVal:0.10, imp:'Bajo', impVal:0.10, score:0.01, zona:'BAJO', emv:0.8, estado:'Activo',
+   causa:'SANIPES emite actualizaciones normativas periódicas que podrían modificar los umbrales de calidad del agua monitoreados.',
+   disparador:'SANIPES publica una resolución que modifica valores mínimos/máximos de algún parámetro.',
+   estrategia:'Aceptar activa', accion:'Panel de umbrales configurable mitiga el riesgo intrínsecamente; revisión mensual de publicaciones SANIPES.', resp:'Shait Tarrillo'},
+  {id:'R-12', title:'Incumplimiento de la fecha de go-live por el proveedor', categoria:'Cronograma', prob:'Baja', probVal:0.10, imp:'Alto', impVal:0.80, score:0.08, zona:'BAJO', emv:66.7, estado:'Activo',
+   causa:'Retraso acumulado en plataforma + correcciones de UAT que superan el buffer + posibles compromisos paralelos del proveedor.',
+   disparador:'Al cierre de S14, el sistema no está operativo y la operación asistida no puede completarse en plazo.',
+   estrategia:'Transferir + Mitigar', accion:'Cláusula de penalidad contractual (S/500/semana) · monitoreo semanal del SPI de plataforma desde S7.', resp:'Juan Calero + Alessandro'},
+];
+
+const OPPORTUNITIES = [
+  {id:'O-01', title:'El encargado actúa como embajador del sistema y acelera la adopción del personal operativo', prob:'Media', imp:'Medio (+)', estrategia:'Mejorar'},
+  {id:'O-02', title:'El proveedor mantiene en Fase 3 la eficiencia mostrada en la Fase 2, generando ahorro adicional', prob:'Media', imp:'Bajo (+)', estrategia:'Explotar'},
+  {id:'O-03', title:'El saldo no utilizado de la reserva permite ampliar la cobertura a estanques adicionales', prob:'Baja', imp:'Medio (+)', estrategia:'Aceptar'},
+];
+
+const TORNADO = [
+  {id:'R-03', label:'Retraso plataforma PWA', o:0, ml:500, p:2500},
+  {id:'R-F02', label:'Más estanques de lo asumido', o:0, ml:1110, p:2220},
+  {id:'R-12', label:'Incumplimiento de go-live', o:0, ml:500, p:2000},
+  {id:'R-F03', label:'Correcciones post-UAT', o:0, ml:800, p:1500},
+  {id:'R-05', label:'Funcionalidades adicionales', o:0, ml:300, p:1200},
+  {id:'R-04', label:'Condiciones climáticas', o:0, ml:200, p:800},
+  {id:'R-F05', label:'Visitas adicionales', o:0, ml:140, p:700},
+  {id:'R-08', label:'Acceso a estanques alejados', o:0, ml:200, p:600},
+];
+
+const RESERVE_WEEKS = ['S1','S2','S3','S4','S5','S6','S7','S8'];
+const RESERVE_PLAN = [0,0,64,64,215,215,430,645];
+const RESERVE_REAL = [0,0,0,0,0,0,0,0];
+
+const RBS = [
+  {code:'1.0', name:'Recursos Humanos', color:'#7C3AED', subs:[
+    {name:'1.1 Equipo UNTELS', desc:'Gestor del proyecto · 4 miembros · dedicación 100% S1–S16', items:['Juan Calero — Director','Alessandro Ventocilla — Alcance/Cronograma','Carlos Cáceres — Costos/Adquisiciones','Shait Tarrillo — Riesgos/Comunicaciones']},
+    {name:'1.2 Proveedor IoT', desc:'Empresa contratada a precio fijo', items:['Técnico de instalación en campo','Desarrollador frontend (PWA)','Desarrollador backend (API/BD)','Especialista en redes LoRaWAN']},
+    {name:'1.3 Sierra Nevada', desc:'Personal operativo — recursos compartidos', items:['Encargado de producción','Personal operativo de campo']},
+  ]},
+  {code:'2.0', name:'Hardware', color:'#B45309', subs:[
+    {name:'2.1 Sensores IoT', desc:'Hardware de sensado — 12 kits', items:['Sensor O₂ disuelto IP67 (×4)','Sensor temperatura IP67 (×4)','Sensor pH IP67 (×4)']},
+    {name:'2.2 Red LoRaWAN', desc:'Infraestructura de conectividad', items:['Nodos repetidores LoRaWAN (×5)','Gateway central IP54 (×1)']},
+    {name:'2.3 Materiales', desc:'Instalación y soporte de campo', items:['Cableado y conectores de red','Materiales de fijación y soporte','Protecciones de campo']},
+  ]},
+  {code:'3.0', name:'Software', color:'#0F6E56', subs:[
+    {name:'3.1 Plataforma IoT', desc:'Sistema de monitoreo desarrollado', items:['Plataforma PWA (dashboard + alertas)','Código fuente (entregado al finalizar)']},
+    {name:'3.2 Gestión del proyecto', desc:'Herramientas de gestión (SIGP)', items:['Sistema de información de gestión','Repositorio de documentos']},
+    {name:'3.3 Comunicación', desc:'Herramientas de comunicación', items:['Plataforma de reuniones virtuales','Mensajería (WhatsApp / correo)']},
+  ]},
+  {code:'4.0', name:'Infraestructura Física', color:'#2E75B6', subs:[
+    {name:'4.1 Instalaciones Sierra Nevada', desc:'Espacios físicos del proyecto', items:['Estanques de ovas y alevines','Oficina central (gateway)']},
+    {name:'4.2 Suministros', desc:'Servicios básicos disponibles', items:['Suministro eléctrico e internet (oficina)']},
+    {name:'4.3 Transporte', desc:'Traslados del equipo', items:['Transporte Lima–Huaral–Lima (5 visitas planificadas)']},
+  ]},
+  {code:'5.0', name:'Financiero', color:'#1A4D2E', subs:[
+    {name:'5.1 Presupuesto base (CapEx)', desc:'Inversión del proyecto — S/ 21,500', items:['Hardware: S/ 13,020','Plataforma: S/ 6,000','Capacitación + gestión: S/ 2,480']},
+    {name:'5.2 Reserva de contingencia', desc:'10% del costo base', items:['S/ 2,150 — disponible ante riesgos (autoriza Juan Calero)']},
+    {name:'5.3 OpEx post go-live', desc:'Mantenimiento anual Sierra Nevada', items:['S/ 3,200/año — calibración, mantenimiento y soporte']},
+  ]},
+];
+
+const PROVIDERS = [
+  {name:'TechIoT Perú S.A.C.', selected:true, total:4.75, criteria:[
+    {name:'Precio vs. presupuesto (S/21,500)', weight:25, pts:5, pond:1.25},
+    {name:'Experiencia técnica comprobada', weight:20, pts:4, pond:0.80},
+    {name:'Cumplimiento del plazo (13 jul 2025)', weight:20, pts:5, pond:1.00},
+    {name:'Modalidad precio fijo (PFT)', weight:15, pts:5, pond:0.75},
+    {name:'Garantía hardware + soporte', weight:10, pts:5, pond:0.50},
+    {name:'Presencia Lima + acceso Huaral <2h', weight:5, pts:5, pond:0.25},
+    {name:'Referencias verificables', weight:5, pts:4, pond:0.20},
+  ]},
+  {name:'SensoriX Andina SAC', selected:false, total:3.90, criteria:[
+    {name:'Precio vs. presupuesto (S/21,500)', weight:25, pts:4, pond:1.00},
+    {name:'Experiencia técnica comprobada', weight:20, pts:3, pond:0.60},
+    {name:'Cumplimiento del plazo (13 jul 2025)', weight:20, pts:4, pond:0.80},
+    {name:'Modalidad precio fijo (PFT)', weight:15, pts:5, pond:0.75},
+    {name:'Garantía hardware + soporte', weight:10, pts:4, pond:0.40},
+    {name:'Presencia Lima + acceso Huaral <2h', weight:5, pts:4, pond:0.20},
+    {name:'Referencias verificables', weight:5, pts:3, pond:0.15},
+  ]},
+  {name:'AgriTech Connect SRL', selected:false, total:3.60, criteria:[
+    {name:'Precio vs. presupuesto (S/21,500)', weight:25, pts:3, pond:0.75},
+    {name:'Experiencia técnica comprobada', weight:20, pts:5, pond:1.00},
+    {name:'Cumplimiento del plazo (13 jul 2025)', weight:20, pts:3, pond:0.60},
+    {name:'Modalidad precio fijo (PFT)', weight:15, pts:3, pond:0.45},
+    {name:'Garantía hardware + soporte', weight:10, pts:4, pond:0.40},
+    {name:'Presencia Lima + acceso Huaral <2h', weight:5, pts:3, pond:0.15},
+    {name:'Referencias verificables', weight:5, pts:5, pond:0.25},
+  ]},
+];
+
+const RACI_ROLES = ['Juan Calero','Alessandro V.','Carlos C.','Shait T.','Proveedor IoT','Sierra Nevada'];
+const RACI = [
+  {phase:'Planificación', rows:[
+    ['Plan para la Dirección del Proyecto', ['A','R','C','C','—','I']],
+    ['Gestión de adquisiciones (TDR, contrato)', ['A','C','R','I','C','I']],
+    ['Declaración del Alcance y EDT', ['A','R','I','I','C','C']],
+    ['Línea Base del Cronograma', ['A','R','C','I','I','I']],
+    ['Presupuesto y Línea Base de Costos', ['A','C','R','I','I','I']],
+  ]},
+  {phase:'Ejecución', rows:[
+    ['E-07: Línea base de mortalidad', ['A','R','I','R','—','C']],
+    ['E-01: Instalación de sensores IoT', ['I','A','I','I','R','C']],
+    ['E-02: Red de cobertura IoT', ['I','A','I','I','R','C']],
+    ['E-03: Desarrollo de la plataforma PWA', ['I','A','C','I','R','I']],
+    ['E-04: Sistema de alertas automáticas', ['I','A','I','I','R','C']],
+    ['E-05: Documentación operativa', ['I','C','I','R','C','A']],
+    ['E-06: Capacitación y código fuente', ['I','C','C','R','C','A']],
+    ['E-08: Operación asistida', ['A','R','I','R','C','C']],
+    ['Gestión de comunicaciones con interesados', ['A','I','I','R','I','I']],
+  ]},
+  {phase:'Monitoreo y Control', rows:[
+    ['Control del cronograma (SPI / Gantt semanal)', ['A','R','I','I','C','I']],
+    ['Control financiero (CPI / EAC quincenal)', ['A','I','R','I','C','I']],
+    ['Validación y aceptación de entregables (UAT)', ['A','R','C','C','C','R']],
+    ['Control del alcance — gestión de CRs', ['R','C','C','I','I','I']],
+    ['Monitoreo de riesgos (registro semanal)', ['A','I','C','R','I','I']],
+    ['Reporte bisemanal al sponsor', ['R','C','C','C','I','A']],
+  ]},
+];
+
+const RACI_DEFS = {R:'Responsible — ejecuta el trabajo', A:'Accountable — rinde cuentas del resultado', C:'Consulted — se consulta antes de decidir', I:'Informed — se informa del resultado'};
+
+/* ============================================================
+   ESTADO
+   ============================================================ */
+let state = { zoneFilter:'TODOS', matrixFilter:null, search:'', sortKey:'score', sortDir:-1, phaseFilter:'TODAS' };
+
+/* ============================================================
+   UTILIDADES
+   ============================================================ */
+function zoneClass(z){ return z==='ALTO'?'b-alto':z==='MODERADO'?'b-mod':z==='BAJO'?'b-bajo':'b-cerrado'; }
+function zoneCellClass(z){ return z==='ALTO'?'z-alto':z==='MODERADO'?'z-mod':'z-bajo'; }
+function fmt(n){ return n===null||n===undefined ? '—' : n.toLocaleString('es-PE',{minimumFractionDigits:1,maximumFractionDigits:1}); }
+
+function showTooltip(html, x, y){
+  const tt = document.getElementById('tooltip');
+  tt.innerHTML = html;
+  tt.style.left = Math.min(x+14, window.innerWidth-260) + 'px';
+  tt.style.top = (y+14) + 'px';
+  tt.classList.add('show');
+}
+function hideTooltip(){ document.getElementById('tooltip').classList.remove('show'); }
+
+/* ============================================================
+   TABS
+   ============================================================ */
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.panel-view').forEach(v=>v.classList.remove('active'));
+    document.getElementById('view-'+btn.dataset.tab).classList.add('active');
+  });
+});
+
+/* ============================================================
+   RELOJ
+   ============================================================ */
+function tickClock(){
+  const now = new Date();
+  document.getElementById('clockReadout').textContent = now.toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+tickClock(); setInterval(tickClock, 1000);
+
+/* ============================================================
+   MATRIZ P×I
+   ============================================================ */
+const PROB_LEVELS = ['Alta','Media','Baja'];
+const IMP_LEVELS = ['Bajo','Medio','Alto'];
+
+function zoneForCell(prob, imp){
+  const key = prob+'|'+imp;
+  const map = {
+    'Alta|Alto':'ALTO','Media|Alto':'ALTO',
+    'Media|Medio':'MODERADO','Baja|Alto':'MODERADO',
+    'Alta|Medio':'MODERADO','Alta|Bajo':'MODERADO',
+  };
+  return map[key] || 'BAJO';
+}
+
+function buildMatrix(){
+  const grid = document.getElementById('matrixGrid');
+  let html = '<div class="mx-corner"></div>';
+  IMP_LEVELS.forEach(im=>html+=`<div class="mx-colhead">${im}</div>`);
+  PROB_LEVELS.forEach(pr=>{
+    html += `<div class="mx-rowhead">${pr}</div>`;
+    IMP_LEVELS.forEach(im=>{
+      const matches = RISKS.filter(r=>r.prob===pr && r.imp===im);
+      const zone = zoneForCell(pr, im);
+      const cellId = `cell-${pr}-${im}`;
+      html += `<div class="mx-cell ${zoneCellClass(zone)}" id="${cellId}" data-prob="${pr}" data-imp="${im}">
+        ${matches.length ? `<div class="mx-codes">${matches.map(m=>`<span class="mx-tag">${m.id}</span>`).join('')}</div>` : '<span class="mx-empty">—</span>'}
+        <span class="mx-count">${matches.length} riesgo${matches.length!==1?'s':''}</span>
+      </div>`;
+    });
+  });
+  grid.innerHTML = html;
+
+  grid.querySelectorAll('.mx-cell').forEach(cell=>{
+    cell.addEventListener('click', ()=>{
+      const key = cell.dataset.prob+'|'+cell.dataset.imp;
+      if(state.matrixFilter === key){ state.matrixFilter = null; }
+      else { state.matrixFilter = key; }
+      grid.querySelectorAll('.mx-cell').forEach(c=>c.classList.remove('selected'));
+      if(state.matrixFilter) cell.classList.add('selected');
+      renderRiskTable();
+    });
+  });
+}
+
+/* ============================================================
+   ZONE CHIPS
+   ============================================================ */
+function buildZoneChips(){
+  const zones = ['TODOS','ALTO','MODERADO','BAJO','Cerrado'];
+  const wrap = document.getElementById('zoneChips');
+  wrap.innerHTML = zones.map(z=>`<div class="chip ${z==='TODOS'?'active':''}" data-z="${z}">${z==='TODOS'?'Todos':z}</div>`).join('');
+  wrap.querySelectorAll('.chip').forEach(chip=>{
+    chip.addEventListener('click', ()=>{
+      wrap.querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));
+      chip.classList.add('active');
+      state.zoneFilter = chip.dataset.z;
+      renderRiskTable();
+    });
+  });
+}
+
+/* ============================================================
+   TABLA DE RIESGOS
+   ============================================================ */
+function renderRiskTable(){
+  let rows = [...RISKS];
+
+  if(state.zoneFilter !== 'TODOS'){
+    if(state.zoneFilter === 'Cerrado'){ rows = rows.filter(r=>r.estado==='Cerrado'); }
+    else { rows = rows.filter(r=>r.zona===state.zoneFilter); }
+  }
+  if(state.search){
+    const s = state.search.toLowerCase();
+    rows = rows.filter(r=> r.id.toLowerCase().includes(s) || r.title.toLowerCase().includes(s) || r.categoria.toLowerCase().includes(s));
+  }
+
+  rows.sort((a,b)=>{
+    let av = a[state.sortKey], bv = b[state.sortKey];
+    if(state.sortKey==='emvSort'){ av = a.emv===null? -1: a.emv; bv = b.emv===null? -1: b.emv; }
+    if(typeof av === 'string'){ return av.localeCompare(bv) * state.sortDir; }
+    return ((av??-1) - (bv??-1)) * state.sortDir;
+  });
+
+  const tbody = document.getElementById('riskTableBody');
+  let html = '';
+  rows.forEach(r=>{
+    const matchesMatrix = !state.matrixFilter || (state.matrixFilter === r.prob+'|'+r.imp);
+    const dimmed = !matchesMatrix;
+    html += `<tr class="row ${dimmed?'dimmed':''}" data-id="${r.id}">
+      <td><span class="chev">▸</span></td>
+      <td class="rcode">${r.id}</td>
+      <td>${r.title}</td>
+      <td style="color:var(--fg-dim)">${r.categoria}</td>
+      <td style="font-family:var(--font-mono)">${r.prob}</td>
+      <td style="font-family:var(--font-mono)">${r.imp}</td>
+      <td style="font-family:var(--font-mono)">${r.score.toFixed(2)}</td>
+      <td class="emv-cell">${r.emv===null?'—':'S/ '+fmt(r.emv)}</td>
+      <td><span class="badge ${zoneClass(r.estado==='Cerrado'?'Cerrado':r.zona)}">${r.estado==='Cerrado'?'CERRADO':r.zona}</span></td>
+    </tr>
+    <tr class="detail-row" data-detail-for="${r.id}">
+      <td colspan="9">
+        <div class="detail-inner">
+          <div class="detail-block"><div class="dk">Causa raíz</div><div class="dv">${r.causa}</div></div>
+          <div class="detail-block"><div class="dk">Disparador</div><div class="dv">${r.disparador}</div></div>
+          <div class="detail-block"><div class="dk">Estrategia de respuesta</div><div class="dv">${r.estrategia}</div></div>
+          <div class="detail-block"><div class="dk">Responsable</div><div class="dv">${r.resp}</div></div>
+          <div class="detail-block full"><div class="dk">Acción específica</div><div class="dv">${r.accion}</div></div>
+        </div>
+      </td>
+    </tr>`;
+  });
+  tbody.innerHTML = html || '<tr><td colspan="9" style="text-align:center; padding:24px; color:var(--fg-dim)">Sin resultados para este filtro</td></tr>';
+
+  document.getElementById('riskCountNote').textContent = `${rows.length} riesgo${rows.length!==1?'s':''}`;
+
+  tbody.querySelectorAll('tr.row').forEach(tr=>{
+    tr.addEventListener('click', ()=>{
+      const id = tr.dataset.id;
+      const detail = tbody.querySelector(`tr.detail-row[data-detail-for="${id}"]`);
+      const willOpen = !tr.classList.contains('open');
+      tbody.querySelectorAll('tr.row.open').forEach(o=>{
+        o.classList.remove('open');
+        tbody.querySelector(`tr.detail-row[data-detail-for="${o.dataset.id}"]`)?.classList.remove('open');
+      });
+      if(willOpen){ tr.classList.add('open'); detail.classList.add('open'); }
+    });
+  });
+
+  // sort header indicator
+  document.querySelectorAll('#riskTable thead th[data-key]').forEach(th=>{
+    th.classList.toggle('sorted', th.dataset.key === state.sortKey);
+    const arrow = th.querySelector('.sort-arrow');
+    if(arrow) arrow.textContent = (th.dataset.key===state.sortKey && state.sortDir===1) ? '▴' : '▾';
+  });
+}
+
+document.querySelectorAll('#riskTable thead th[data-key]').forEach(th=>{
+  th.addEventListener('click', ()=>{
+    const key = th.dataset.key;
+    if(state.sortKey === key){ state.sortDir *= -1; }
+    else { state.sortKey = key; state.sortDir = -1; }
+    renderRiskTable();
+  });
+});
+
+document.getElementById('searchInput').addEventListener('input', e=>{
+  state.search = e.target.value;
+  renderRiskTable();
+});
+
+/* ============================================================
+   OPORTUNIDADES
+   ============================================================ */
+function buildOpportunities(){
+  const wrap = document.getElementById('oppRow');
+  wrap.innerHTML = OPPORTUNITIES.map(o=>`
+    <div class="opp-card">
+      <div class="opp-id">${o.id} · ${o.estrategia.toUpperCase()}</div>
+      <div class="opp-title">${o.title}</div>
+      <div class="opp-meta">P: ${o.prob} · I: ${o.imp}</div>
+    </div>
+  `).join('');
+}
+
+/* ============================================================
+   SVG — EMV BAR CHART
+   ============================================================ */
+function buildEmvChart(){
+  const data = RISKS.filter(r=>r.emv!==null).sort((a,b)=>b.emv-a.emv);
+  const W=640,H=360, padL=70, padR=70, padT=10, padB=20;
+  const rowH = (H-padT-padB)/data.length;
+  const maxV = Math.max(...data.map(d=>d.emv));
+  const svg = document.getElementById('emvChart');
+  let s='';
+  data.forEach((d,i)=>{
+    const y = padT + i*rowH + rowH*0.18;
+    const barH = rowH*0.64;
+    const barW = (d.emv/maxV) * (W-padL-padR);
+    const color = d.zona==='ALTO' ? 'var(--crit, #FF6E63)' : d.zona==='MODERADO' ? 'var(--warn, #E3A93D)' : 'var(--ok, #4FB286)';
+    s += `<rect class="bar-track" x="${padL}" y="${y}" width="${W-padL-padR}" height="${barH}" rx="4"></rect>`;
+    s += `<rect class="emv-bar" data-id="${d.id}" x="${padL}" y="${y}" width="0" height="${barH}" rx="4" fill="${color}" style="cursor:pointer" opacity="0.92">
+            <animate attributeName="width" from="0" to="${barW}" dur="0.7s" fill="freeze" begin="${i*0.04}s" calcMode="spline" keySplines="0.2 0.7 0.2 1"/>
+          </rect>`;
+    s += `<text x="${padL-8}" y="${y+barH/2+4}" text-anchor="end" font-size="11" fill="#7E9CA8">${d.id}</text>`;
+    s += `<text x="${padL+barW+8}" y="${y+barH/2+4}" font-size="10.5" fill="#E7F1EE" data-label-for="${d.id}">${fmt(d.emv)}</text>`;
+  });
+  svg.innerHTML = s;
+
+  svg.querySelectorAll('.emv-bar').forEach(bar=>{
+    const d = data.find(x=>x.id===bar.dataset.id);
+    bar.addEventListener('mousemove', e=>{
+      showTooltip(`<b>${d.id}</b>${d.title}<br>EMV: S/ ${fmt(d.emv)} · Zona ${d.zona}`, e.clientX, e.clientY);
+    });
+    bar.addEventListener('mouseleave', hideTooltip);
+    bar.addEventListener('click', ()=>{
+      document.querySelector('.tab-btn[data-tab="riesgos"]').click();
+      state.zoneFilter='TODOS'; document.querySelectorAll('#zoneChips .chip').forEach(c=>c.classList.toggle('active', c.dataset.z==='TODOS'));
+      state.matrixFilter=null; document.querySelectorAll('.mx-cell').forEach(c=>c.classList.remove('selected'));
+      state.search=d.id; document.getElementById('searchInput').value=d.id;
+      renderRiskTable();
+      document.getElementById('riskTable').scrollIntoView({behavior:'smooth', block:'center'});
+    });
+  });
+}
+
+/* ============================================================
+   SVG — TORNADO CHART
+   ============================================================ */
+function buildTornadoChart(){
+  const W=600,H=320, padL=170, padR=60, padT=8, padB=18;
+  const rowH = (H-padT-padB)/TORNADO.length;
+  const maxV = Math.max(...TORNADO.map(d=>d.p));
+  const scaleX = v => (v/maxV)*(W-padL-padR);
+  const svg = document.getElementById('tornadoChart');
+  let s='';
+  TORNADO.forEach((d,i)=>{
+    const y = padT + i*rowH + rowH*0.2;
+    const barH = rowH*0.58;
+    const x0 = padL + scaleX(d.o);
+    const wLow = scaleX(d.ml)-scaleX(d.o);
+    const wHigh = scaleX(d.p)-scaleX(d.ml);
+    s += `<text x="${padL-10}" y="${y+barH/2+4}" text-anchor="end" font-size="10.5" fill="#7E9CA8">${d.id} · ${d.label}</text>`;
+    s += `<rect x="${x0}" y="${y}" width="0" height="${barH}" rx="3" fill="#2FD1C5" opacity="0.55">
+           <animate attributeName="width" from="0" to="${wLow}" dur="0.6s" fill="freeze" begin="${i*0.04}s"/></rect>`;
+    s += `<rect x="${padL+scaleX(d.ml)}" y="${y}" width="0" height="${barH}" rx="3" fill="#E8836F" opacity="0.85">
+           <animate attributeName="width" from="0" to="${wHigh}" dur="0.6s" fill="freeze" begin="${i*0.04+0.05}s"/></rect>`;
+    s += `<text x="${padL+scaleX(d.p)+8}" y="${y+barH/2+4}" font-size="10" fill="#E7F1EE">S/ ${d.p.toLocaleString('es-PE')}</text>`;
+  });
+  svg.innerHTML = s;
+}
+
+/* ============================================================
+   SVG — RESERVE CHART
+   ============================================================ */
+function buildReserveChart(){
+  const W=600,H=320, padL=50, padR=20, padT=20, padB=36;
+  const maxV = 2150;
+  const n = RESERVE_WEEKS.length;
+  const xStep = (W-padL-padR)/(n-1);
+  const yFor = v => padT + (1-(v/maxV))*(H-padT-padB);
+
+  function pathFor(arr){
+    return arr.map((v,i)=> (i===0?'M':'L') + (padL+i*xStep) + ' ' + yFor(v)).join(' ');
+  }
+
+  const svg = document.getElementById('reserveChart');
+  let s = '';
+  // grid
+  s += `<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H-padB}" stroke="#1F3D4D"/>`;
+  s += `<line x1="${padL}" y1="${H-padB}" x2="${W-padR}" y2="${H-padB}" stroke="#1F3D4D"/>`;
+  // reserve line (total)
+  s += `<line x1="${padL}" y1="${yFor(2150)}" x2="${W-padR}" y2="${yFor(2150)}" stroke="#DD5B52" stroke-dasharray="4 4" stroke-width="1"/>`;
+  s += `<text x="${padL+4}" y="${yFor(2150)-6}" font-size="10" fill="#DD5B52">Reserva total S/ 2,150</text>`;
+  // x labels
+  RESERVE_WEEKS.forEach((wk,i)=>{
+    s += `<text x="${padL+i*xStep}" y="${H-padB+16}" text-anchor="middle" font-size="10" fill="#7E9CA8">${wk}</text>`;
+  });
+  // planned (amber dashed)
+  s += `<path d="${pathFor(RESERVE_PLAN)}" fill="none" stroke="#E3A93D" stroke-width="2" stroke-dasharray="5 4" opacity="0.85"/>`;
+  // real (signal solid + area)
+  const areaPath = pathFor(RESERVE_REAL) + ` L ${padL+(n-1)*xStep} ${H-padB} L ${padL} ${H-padB} Z`;
+  s += `<path d="${areaPath}" fill="#2FD1C5" opacity="0.08"/>`;
+  s += `<path d="${pathFor(RESERVE_REAL)}" fill="none" stroke="#2FD1C5" stroke-width="2.4"/>`;
+  RESERVE_REAL.forEach((v,i)=>{
+    s += `<circle cx="${padL+i*xStep}" cy="${yFor(v)}" r="3.4" fill="#0A1620" stroke="#2FD1C5" stroke-width="2"/>`;
+  });
+  // legend
+  s += `<g transform="translate(${padL},${padT-8})">
+          <line x1="0" y1="0" x2="16" y2="0" stroke="#2FD1C5" stroke-width="2.4"/><text x="20" y="3.5" font-size="10" fill="#E7F1EE">Real (S1–S8)</text>
+          <line x1="120" y1="0" x2="136" y2="0" stroke="#E3A93D" stroke-width="2" stroke-dasharray="5 4"/><text x="140" y="3.5" font-size="10" fill="#E7F1EE">Planificado</text>
+        </g>`;
+  svg.innerHTML = s;
+}
+
+/* ============================================================
+   RBS TREE
+   ============================================================ */
+function buildRbsTree(){
+  const wrap = document.getElementById('rbsTree');
+  let html = '';
+  RBS.forEach(cat=>{
+    const totalRes = cat.subs.reduce((a,s)=>a+s.items.length,0);
+    html += `<div class="rbs-cat" data-cat="${cat.code}">
+      <div class="rbs-cat-hdr">
+        <div class="rbs-cat-hdr-left">
+          <span class="rbs-code" style="background:${cat.color}">${cat.code}</span>
+          <span class="rbs-cat-name">${cat.name}</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px">
+          <span class="rbs-cat-meta">${cat.subs.length} subcategorías · ${totalRes} recursos</span>
+          <span class="rbs-chev">▸</span>
+        </div>
+      </div>
+      <div class="rbs-subwrap">
+        ${cat.subs.map(sub=>`
+          <div class="rbs-sub">
+            <div class="rbs-sub-name">${sub.name}</div>
+            <div class="rbs-sub-desc">${sub.desc}</div>
+            <div class="rbs-res-list">${sub.items.map(it=>`<span class="rbs-res-item">${it}</span>`).join('')}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>`;
+  });
+  wrap.innerHTML = html;
+
+  wrap.querySelectorAll('.rbs-cat-hdr').forEach(hdr=>{
+    hdr.addEventListener('click', ()=>{
+      hdr.parentElement.classList.toggle('open');
+    });
+  });
+}
+document.getElementById('expandAllBtn').addEventListener('click', ()=>{
+  document.querySelectorAll('.rbs-cat').forEach(c=>c.classList.add('open'));
+});
+document.getElementById('collapseAllBtn').addEventListener('click', ()=>{
+  document.querySelectorAll('.rbs-cat').forEach(c=>c.classList.remove('open'));
+});
+
+/* ============================================================
+   PROVEEDORES
+   ============================================================ */
+function buildProviders(){
+  const wrap = document.getElementById('provList');
+  let html = '';
+  PROVIDERS.forEach((p,idx)=>{
+    const color = p.selected ? '#2FD1C5' : '#7E9CA8';
+    html += `<div class="prov-card" data-idx="${idx}">
+      <div class="prov-hdr">
+        <div class="prov-name-wrap">
+          <span class="prov-name">${p.name}</span>
+          ${p.selected ? '<span class="prov-badge">SELECCIONADO</span>' : ''}
+        </div>
+        <div class="prov-score">
+          <div class="prov-bar-track"><div class="prov-bar-fill" style="width:0%; background:${color}" data-target="${(p.total/5*100)}"></div></div>
+          ${p.total.toFixed(2)}
+        </div>
+      </div>
+      <div class="prov-detail">
+        ${p.criteria.map(c=>`
+          <div class="crit-row">
+            <span class="crit-name">${c.name}</span>
+            <span class="crit-weight">${c.weight}%</span>
+            <span class="crit-pts">${c.pts}/5 → ${c.pond.toFixed(2)}</span>
+          </div>
+        `).join('')}
+      </div>
+    </div>`;
+  });
+  wrap.innerHTML = html;
+
+  wrap.querySelectorAll('.prov-hdr').forEach(hdr=>{
+    hdr.addEventListener('click', ()=> hdr.parentElement.classList.toggle('open'));
+  });
+  requestAnimationFrame(()=>{
+    wrap.querySelectorAll('.prov-bar-fill').forEach(f=>{ f.style.width = f.dataset.target+'%'; });
+  });
+}
+
+/* ============================================================
+   RACI
+   ============================================================ */
+function buildRaci(){
+  const body = document.getElementById('raciBody');
+  let html = '';
+  RACI.forEach(group=>{
+    if(state.phaseFilter !== 'TODAS' && state.phaseFilter !== group.phase) return;
+    html += `<tr class="phase-row"><td colspan="7">${group.phase}</td></tr>`;
+    group.rows.forEach(([name, cells])=>{
+      html += `<tr><td class="actname">${name}</td>`;
+      cells.forEach((c,ci)=>{
+        if(c==='—'){ html += `<td data-col="${ci}"><span class="raci-dash">—</span></td>`; }
+        else { html += `<td data-col="${ci}"><span class="raci-cell raci-${c}" data-letter="${c}">${c}</span></td>`; }
+      });
+      html += `</tr>`;
+    });
+  });
+  body.innerHTML = html;
+
+  // column highlight on header hover
+  document.querySelectorAll('#raciTable thead th[data-col]').forEach(th=>{
+    th.addEventListener('mouseenter', ()=>{
+      document.querySelectorAll(`#raciTable td[data-col="${th.dataset.col}"]`).forEach(td=>td.classList.add('col-hi'));
+    });
+    th.addEventListener('mouseleave', ()=>{
+      document.querySelectorAll(`#raciTable td[data-col]`).forEach(td=>td.classList.remove('col-hi'));
+    });
+  });
+  // row highlight + tooltip on cell click
+  body.querySelectorAll('tr').forEach(tr=>{
+    if(tr.classList.contains('phase-row')) return;
+    tr.addEventListener('mouseenter', ()=>tr.classList.add('row-hi-raci'));
+    tr.addEventListener('mouseleave', ()=>tr.classList.remove('row-hi-raci'));
+  });
+  body.querySelectorAll('.raci-cell').forEach(cell=>{
+    cell.addEventListener('click', e=>{
+      e.stopPropagation();
+      const letter = cell.dataset.letter;
+      showTooltip(`<b>${letter}</b>${RACI_DEFS[letter]}`, e.clientX, e.clientY);
+      setTimeout(hideTooltip, 1800);
+    });
+  });
+}
+
+function buildPhaseChips(){
+  const phases = ['TODAS','Planificación','Ejecución','Monitoreo y Control'];
+  const wrap = document.getElementById('phaseChips');
+  wrap.innerHTML = phases.map(p=>`<div class="chip ${p==='TODAS'?'active':''}" data-p="${p}">${p}</div>`).join('');
+  wrap.querySelectorAll('.chip').forEach(chip=>{
+    chip.addEventListener('click', ()=>{
+      wrap.querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));
+      chip.classList.add('active');
+      state.phaseFilter = chip.dataset.p;
+      buildRaci();
+    });
+  });
+}
+
+/* ============================================================
+   INIT
+   ============================================================ */
+buildMatrix();
+buildZoneChips();
+renderRiskTable();
+buildOpportunities();
+buildEmvChart();
+buildTornadoChart();
+buildReserveChart();
+buildRbsTree();
+buildProviders();
+buildPhaseChips();
+buildRaci();
+</script>
+</body>
+</html>
